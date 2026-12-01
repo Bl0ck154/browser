@@ -23,7 +23,7 @@ on:
     # Since we skip the job when the PR is in draft state, we want to force CI
     # running when the PR is marked ready_for_review w/o other change.
     # see https://github.com/orgs/community/discussions/25722#discussioncomment-3248917
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
     paths:
       - ".github/**"
@@ -37,6 +37,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   zig-build-release:
     name: zig build release
@@ -45,7 +49,7 @@ jobs:
     timeout-minutes: 30
 
     # Don't run the CI with draft PR.
-    if: github.event.pull_request.draft == false
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
 
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -266,6 +270,7 @@ jobs:
           exec 3>&-
 
   cdp-and-hyperfine-bench:
+    if: github.repository_owner == 'lightpanda-io' || vars.LPD_BENCH_RUNNER_ENABLED == 'true'
     name: cdp-and-hyperfine-bench
     needs: zig-build-release
 
